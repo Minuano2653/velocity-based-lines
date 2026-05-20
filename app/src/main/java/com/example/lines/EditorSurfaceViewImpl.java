@@ -1,5 +1,7 @@
 package com.example.lines;
 
+import static com.example.lines.UtilsKt.getDp;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -50,7 +52,7 @@ public class EditorSurfaceViewImpl extends View implements EditorSurfaceView, Sc
 
     private boolean drawStickerEnabled = false;
     private boolean isNewMediaEditScreenEnabled = false;
-    private final float boundsCornerRadiusPx = Dimensions.getDp(12);
+    private final float boundsCornerRadiusPx = getDp(12f);
     private boolean wasSinglePointer = false;
 
     @Nullable

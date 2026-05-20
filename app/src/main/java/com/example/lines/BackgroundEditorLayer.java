@@ -7,7 +7,7 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
 
-import com.example.test.EditorLayer;
+import com.example.lines.EditorLayer;
 
 public class BackgroundEditorLayer implements EditorLayer {
     private static final String TAG = BackgroundEditorLayer.class.getName();
