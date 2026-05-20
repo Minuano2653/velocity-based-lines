@@ -13,23 +13,59 @@ public class DrawingTouchInterceptor implements EditorTouchInterceptor {
 
     public static final String TAG = DrawingTouchInterceptor.class.getName();
 
+    private static final float MIN_WIDTH_RATIO = 0.7f;
+    private static final float V_REF_PX_PER_MS = 1.0f;
+    private static final float VELOCITY_EMA_ALPHA = 0.7f;
+    private static final float WIDTH_EMA_BETA = 0.5f;
+
     private final DrawingEditorLayer layer;
     private final List<TouchPoint> touchPoints = new ArrayList<>();
+    private final boolean variableWidth;
+    private final float maxWidth;
+    private final float minWidth;
+    private float vSmoothed = 0f;
+    private float wSmoothed;
 
     public DrawingTouchInterceptor(DrawingEditorLayer layer) {
+        this(layer, 0f);
+    }
+
+    public DrawingTouchInterceptor(DrawingEditorLayer layer, float maxWidth) {
         this.layer = layer;
+        this.variableWidth = maxWidth > 0f;
+        this.maxWidth = maxWidth;
+        this.minWidth = maxWidth * MIN_WIDTH_RATIO;
+        this.wSmoothed = maxWidth;
     }
 
     @Override
     public void firstTouch(MotionEvent event) {
-        touchPoints.add(new TouchPoint(event.getX(), event.getY()));
+        touchPoints.add(new TouchPoint(event.getX(), event.getY(), event.getEventTime(), wSmoothed));
     }
 
     @Override
     public void nextTouch(MotionEvent event) {
-        touchPoints.add(new TouchPoint(event.getX(), event.getY()));
+        if (variableWidth) {
+            TouchPoint prev = touchPoints.get(touchPoints.size() - 1);
+            long t = event.getEventTime();
+            long dt = Math.max(1L, t - prev.t);
+            float dx = event.getX() - prev.x;
+            float dy = event.getY() - prev.y;
+            float vRaw = (float) Math.hypot(dx, dy) / dt;
+            vSmoothed = VELOCITY_EMA_ALPHA * vRaw + (1f - VELOCITY_EMA_ALPHA) * vSmoothed;
+            float frac = Math.min(1f, vSmoothed / V_REF_PX_PER_MS);
+            float wRaw = UtilsKt.lerp(maxWidth, minWidth, frac);
+            wSmoothed = WIDTH_EMA_BETA * wRaw + (1f - WIDTH_EMA_BETA) * wSmoothed;
+            touchPoints.add(new TouchPoint(event.getX(), event.getY(), t, wSmoothed));
+        } else {
+            touchPoints.add(new TouchPoint(event.getX(), event.getY(), event.getEventTime(), 0f));
+        }
+
         if (touchPoints.size() == 2) {
-            layer.line(touchPoints.get(0).x, touchPoints.get(0).y, touchPoints.get(1).x, touchPoints.get(1).y);
+            TouchPoint a = touchPoints.get(0);
+            TouchPoint b = touchPoints.get(1);
+            float[] widths = variableWidth ? new float[] {a.width, b.width} : null;
+            layer.line(a.x, a.y, b.x, b.y, widths);
         }
         if (touchPoints.size() > 3) {
             calculateCubicBezier();
@@ -42,8 +78,10 @@ public class DrawingTouchInterceptor implements EditorTouchInterceptor {
                 this.touchPoints.get(2));
         TouchPoint[] c2 = calculateControlPoints(this.touchPoints.get(1), this.touchPoints.get(2),
                 this.touchPoints.get(3));
-        layer.cubicBezier(touchPoints.get(1).x, touchPoints.get(1).y, c1[1].x, c1[1].y, c2[0].x, c2[0].y,
-                touchPoints.get(2).x, touchPoints.get(2).y);
+        TouchPoint p1 = touchPoints.get(1);
+        TouchPoint p2 = touchPoints.get(2);
+        float[] widths = variableWidth ? new float[] {p1.width, p2.width} : null;
+        layer.cubicBezier(p1.x, p1.y, c1[1].x, c1[1].y, c2[0].x, c2[0].y, p2.x, p2.y, widths);
     }
 
     /**
@@ -73,7 +111,8 @@ public class DrawingTouchInterceptor implements EditorTouchInterceptor {
         float tx = s2.x - cmX;
         float ty = s2.y - cmY;
 
-        return new TouchPoint[] {new TouchPoint(m1X + tx, m1Y + ty), new TouchPoint(m2X + tx, m2Y + ty)};
+        return new TouchPoint[] {new TouchPoint(m1X + tx, m1Y + ty, 0L, 0f),
+                new TouchPoint(m2X + tx, m2Y + ty, 0L, 0f)};
     }
 
     @Override
@@ -85,10 +124,14 @@ public class DrawingTouchInterceptor implements EditorTouchInterceptor {
 
         private final float x;
         private final float y;
+        private final long t;
+        private final float width;
 
-        private TouchPoint(float x, float y) {
+        private TouchPoint(float x, float y, long t, float width) {
             this.x = x;
             this.y = y;
+            this.t = t;
+            this.width = width;
         }
 
     }

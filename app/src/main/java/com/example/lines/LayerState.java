@@ -61,6 +61,7 @@ public class LayerState implements Parcelable {
     protected static void transformPoints(List<DrawingPrimitive> drawingPrimitives, Rect stateBounds, Rect newBounds) {
         float scaleX = newBounds.width() / (float) stateBounds.width();
         float scaleY = newBounds.height() / (float) stateBounds.height();
+        float scaleW = Math.min(scaleX, scaleY);
         for (DrawingPrimitive primitive : drawingPrimitives) {
             float[] points = primitive.points;
             if (points != null) {
@@ -74,6 +75,12 @@ public class LayerState implements Parcelable {
                         points[i] *= scaleY;
                         points[i] += newBounds.top;
                     }
+                }
+            }
+            float[] widths = primitive.widths;
+            if (widths != null) {
+                for (int i = 0; i < widths.length; i++) {
+                    widths[i] *= scaleW;
                 }
             }
         }

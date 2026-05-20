@@ -34,6 +34,7 @@ public class EditorSurfaceViewController implements EditorSurfaceViewImpl.Listen
     private boolean isLineMode = true;
     private boolean isStoriesMode = false;
     private boolean isControlsVisible = true;
+    private boolean variableWidthMode = false;
 
     public EditorSurfaceViewController(EditorSurfaceViewImpl editorView) {
         this.editorView = editorView;
@@ -60,6 +61,14 @@ public class EditorSurfaceViewController implements EditorSurfaceViewImpl.Listen
         this.isLineMode = isLineMode;
     }
 
+    public void setVariableWidthMode(boolean enabled) {
+        this.variableWidthMode = enabled;
+    }
+
+    public boolean isVariableWidthMode() {
+        return variableWidthMode;
+    }
+
     @Override
     public void onTouchEvent(MotionEvent event) {
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
@@ -70,7 +79,11 @@ public class EditorSurfaceViewController implements EditorSurfaceViewImpl.Listen
             } else {
                 DrawingEditorLayer layer = new DrawingEditorLayer(color, lineWidth);
                 if (isLineMode) {
-                    currentTouchInterceptor = new DrawingTouchInterceptor(layer);
+                    if (variableWidthMode) {
+                        currentTouchInterceptor = new DrawingTouchInterceptor(layer, lineWidth);
+                    } else {
+                        currentTouchInterceptor = new DrawingTouchInterceptor(layer);
+                    }
                 } else {
                     currentTouchInterceptor = new ArrowDrawingTouchInterceptor(layer);
                 }
